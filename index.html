@@ -38,6 +38,9 @@ label{display:block;font-weight:600;margin-bottom:12px}label input{margin-top:6p
 .clock{font:400 60px/1 "Abril Fatface",Georgia,serif;text-align:center;font-variant-numeric:tabular-nums;margin:6px 0 12px}
 .host{border:2px solid var(--hot);border-radius:18px;padding:16px;margin-top:30px}.host h3{color:var(--hot)}
 summary{cursor:pointer;font-weight:700;min-height:44px;padding-top:10px}details ol{padding-left:22px;margin:6px 0}details li{margin-bottom:8px}
+body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input{user-select:text;-webkit-user-select:text}
+#peek.new{position:fixed;z-index:4;left:20px;right:20px;bottom:calc(env(safe-area-inset-bottom) + 14px);width:auto;max-width:520px;margin:auto;background:var(--ink);color:var(--bg);border:3px solid var(--hot);box-shadow:0 0 0 8px var(--bg)}#foot:has(.new){padding-bottom:120px}
+@media(prefers-reduced-motion:no-preference){#peek.new{animation:p 1s ease-in-out infinite alternate}@keyframes p{to{background:#ffb38a}}}
 #peek{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;margin-top:26px}
 .over{position:fixed;inset:0;z-index:5;background:var(--deep);display:grid;place-content:center;justify-items:center;text-align:center;padding:28px;overflow:auto}
 .over .n{font:400 46vw/1 "Abril Fatface",Georgia,serif;color:var(--hot)}@media(min-width:560px){.over .n{font-size:250px}}
@@ -162,7 +165,7 @@ const host={
   start(){
     const ps=lobby();if(ps.length<5)return toast("Ni behöver vara minst 5 spelare.");
     const ids=shuffle(ps.map(p=>p.id)).slice(0,Math.min(settings.t,Math.floor((ps.length-1)/2)));
-    return next({phase:"reveal",round:1,rounds:settings.r,used:[],usedT:{T:[],I:[],G:[]},win:null,
+    return next({phase:"reveal",g:S.seq+1,round:1,rounds:settings.r,used:[],usedT:{T:[],I:[],G:[]},win:null,
       players:ps.map(p=>({id:p.id,name:p.name,bot:p.bot,role:ids.includes(p.id)?"T":"I",alive:true,pts:0}))});
   },
   mission(){
@@ -326,7 +329,7 @@ function render(){
   else{
     const p=P(me.id);
     h=!p?`<h2>Spelet har börjat</h2><p>Är du redan med men har bytt mobil? Gå tillbaka och skriv exakt samma namn som förut.</p>${btn("leave","Tillbaka")}`
-     :V[S.phase](p);if(p&&S.phase!=="end")ft=`<button id="peek" class="ghost">Håll inne för att se din roll</button>`;
+     :V[S.phase](p);if(p&&S.phase!=="end")ft=`<button id="peek" class="${unseen()?"new":"ghost"}">${unseen()?(S.phase==="mission"||S.phase==="after"||S.phase==="night"?"Nytt! Håll inne för din hemliga uppgift":"Nytt! Håll inne och se om du fick ledtråden"):"Håll inne för att se din roll"}</button>`;
   }
   if(me&&S&&!isHost()&&S.phase!=="end")ft+=`<details style="margin-top:20px"><summary class="soft">Har spelledarens mobil dött?</summary>${btn("take","Ta över som spelledare","ghost")}</details>`;
   if(me)ft+=`<p style="margin-top:20px"><button class="ghost" data-a="leave">Lämna spelet på den här mobilen</button></p>`;
@@ -342,6 +345,9 @@ function auto(){
 }
 
 /* ----- Nedräkning och roller ----- */
+// Samma signal hos alla, så att knappen aldrig avslöjar vem som fick ledtråden
+const news=()=>["mission","after","night"].includes(S.phase)?me.code+S.g+"u"+S.round:["morning","vote","out"].includes(S.phase)&&S.clue?me.code+S.g+"l"+S.round:null;
+const unseen=()=>!!news()&&store.get("news")!==news();
 const clueText=c=>"Exakt en av "+list(c.who.map(nm))+" är förrädare."+(tr(P(c.id))?" Säg som det är, eller ljug.":"");
 function roleCard(){
   const p=P(me.id),mates=S.players.filter(x=>tr(x)&&x.id!==p.id);
@@ -366,7 +372,7 @@ function stopTimer(){clearInterval(timer);timer=null}
 /* ----- Tryck ----- */
 document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const {a,v,k,x}=b.dataset;
-  if(a==="hide"){over.hidden=true;return}
+  if(a==="hide"){over.hidden=true;return render()}
   if(a==="set"){settings[k]=+v;return render()}
   if(a==="leave"){
     if(S&&!b.dataset.sure){b.dataset.sure=1;b.textContent="Säker? Tryck igen för att lämna";return}
@@ -390,9 +396,9 @@ document.addEventListener("click",async e=>{
     if(a==="bots"){const names=["Bosse","Gunilla","Sixten","Maj-Britt","Rune","Ulla","Torsten","Berit"].filter(n=>!lobby().some(p=>p.name===n));for(const n of names.slice(0,4))await send({k:"join",id:"b"+n.slice(0,3)+Date.now().toString(36),name:n,bot:1})}
   }finally{busy=false;render()}
 });
-const showPeek=e=>{if(e.target.id==="peek"){e.preventDefault();over.innerHTML=roleCard();over.hidden=false}};
-const hidePeek=()=>{if(!counting&&!over.querySelector("button"))over.hidden=true};
-document.addEventListener("pointerdown",showPeek);["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,hidePeek));
+const showPeek=e=>{if(e.target.id==="peek"){e.preventDefault();over.innerHTML=roleCard();over.hidden=false;peeking=true;if(news())store.set("news",news())}};let peeking=false;
+const hidePeek=()=>{if(!counting&&!over.querySelector("button"))over.hidden=true;if(peeking){peeking=false;getSelection()?.removeAllRanges();render()}};
+document.addEventListener("pointerdown",showPeek);document.addEventListener("touchstart",e=>{if(e.target.id==="peek")e.preventDefault()},{passive:false});document.addEventListener("selectstart",e=>{if(!e.target.closest?.("input"))e.preventDefault()});["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,hidePeek));
 document.addEventListener("contextmenu",e=>{if(e.target.id==="peek"||!over.hidden)e.preventDefault()});
 
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("#f input"))e.target.blur()});
