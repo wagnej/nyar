@@ -17,7 +17,8 @@ h1,h2{font-family:"Abril Fatface",Didot,Georgia,serif;font-weight:400;line-heigh
 h1{font-size:clamp(46px,15vw,76px)}h2{font-size:clamp(32px,10vw,46px)}h3{font-size:17px;margin:0 0 8px}
 p{margin:0 0 14px}.soft{color:var(--soft)}
 [hidden]{display:none!important}
-main{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 22px) 20px 40px}
+main,.wrap{max-width:560px;margin:0 auto;padding:0 20px}main{padding-top:calc(env(safe-area-inset-top) + 22px)}#foot{padding-bottom:40px}
+#msgs p{margin:0 0 8px;overflow-wrap:anywhere}#msgs{max-height:220px;overflow:auto}.say{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px}.say input{font-size:17px;font-weight:400}.say button{width:auto}
 button{font:700 17px/1.2 Figtree,sans-serif;color:var(--ink);background:var(--plum);border:0;border-radius:14px;min-height:52px;padding:12px 18px;width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button.go{background:var(--hot);color:#250410}button.ghost{background:none;border:2px solid var(--plum)}
 button:disabled{opacity:.45}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
@@ -64,6 +65,9 @@ summary{cursor:pointer;font-weight:700;min-height:44px;padding-top:10px}details 
 <g fill="#ffb38a"><path class="fl" d="M104.500 148c-7 8-6 20 0 20s7-12 0-20z"/><path class="fl" d="M150.500 142c-7 8-6 20 0 20s7-12 0-20z"/><path class="fl" d="M251.500 142c-7 8-6 20 0 20s7-12 0-20z"/><path class="fl" d="M296.500 148c-7 8-6 20 0 20s7-12 0-20z"/></g>
 </svg>
 <main id="app"></main>
+<section id="chat" class="wrap" hidden><div class="panel"><h3>Viskningar</h3><p class="soft" id="chatInfo"></p><div id="msgs" aria-live="polite"></div>
+<div class="say"><input id="say" maxlength="120" autocomplete="off" aria-label="Skriv en viskning" placeholder="Skriv något"><button type="button" id="sayBtn">Viska</button></div></div></section>
+<div id="foot" class="wrap"></div>
 <div id="over" class="over" hidden></div>
 <div id="toast" role="status" hidden></div>
 <script>
@@ -97,7 +101,7 @@ const mix=(bytes,key)=>{let h=2166136261;for(const c of key)h=Math.imul(h^c.char
 const pack=o=>btoa(String.fromCharCode(...mix(new TextEncoder().encode(JSON.stringify(o)),me.code+"nyår")));
 const unpack=t=>JSON.parse(new TextDecoder().decode(mix(Uint8Array.from(atob(t),c=>c.charCodeAt(0)),me.code+"nyår")));
 
-let me=store.get("me"), S=null, joins=new Map(), kicked=new Set(), acts={}, seenIds=new Set();
+let me=store.get("me"), S=null, joins=new Map(), kicked=new Set(), acts={}, seenIds=new Set(), chats=[], diary=[], lastFoot="";
 let es=null, lastConn=0, choice={}, busy=false, missing=false, settings={t:2,r:3}, timer=null, resolving=0, lastHtml="", counting=0;
 
 function toast(t){const b=$("#toast");b.textContent=t;b.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>b.hidden=true,4500)}
@@ -110,6 +114,7 @@ function ingest(m){
   if(o.k==="join")joins.set(o.id,{id:o.id,name:o.name,bot:o.bot});
   if(o.k==="kick")kicked.add(o.id);
   if(o.k==="act")(acts[o.seq]??={})[o.id]=o.v;
+  if(o.k==="chat")chats.push(o);
   if(o.k==="state"&&(!S||o.s.seq>S.seq)){S=o.s;choice={};busy=false;stopTimer();adopt();scrollTo(0,0)}
   clearTimeout(ingest.t);ingest.t=setTimeout(render,50);
 }
@@ -146,6 +151,9 @@ const list=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" och "+a.at(-1);
 function adopt(){if(!S||S.phase==="lobby"||P(me.id))return;const p=S.players.find(p=>!p.bot&&p.name.toLowerCase()===me.name.toLowerCase());if(p){me.id=p.id;store.set("me",me)}}
 const voters=()=>S.phase==="night"?S.players:S.phase==="vote"||S.phase==="fire"?alive():[];
 const got=()=>acts[S.seq]||{};
+// Natten tar inte slut förrän alla levande förrädare har valt samma offer
+const killers=()=>alive().filter(p=>tr(p)&&!p.bot);
+const split=()=>S.phase==="night"&&new Set(killers().map(p=>got()[p.id]?.who)).size>1;
 const waiting=()=>voters().filter(p=>!p.bot&&!(p.id in got()));
 
 /* ----- Spelledarens regler ----- */
@@ -175,6 +183,7 @@ const host={
     const a={...got()},count=o=>{const c={};o.forEach(x=>c[x]=(c[x]||0)+1);const m=Math.max(0,...Object.values(c));return Object.keys(c).filter(k=>c[k]===m)};
     if(S.phase==="night"){
       S.players.filter(p=>p.bot).forEach(p=>{const o=alive().filter(x=>x.id!==p.id&&!(tr(p)&&tr(x)));a[p.id]={done:rnd(2)===1,who:(pick(o)||{}).id}});
+      const boss=killers().map(p=>a[p.id]?.who).find(Boolean);if(boss)alive().filter(p=>p.bot&&tr(p)).forEach(p=>a[p.id].who=boss);
       const T=alive().filter(tr),inn=id=>{const p=P(id);return p&&p.alive&&!tr(p)};
       const sab=T.some(p=>a[p.id]?.done),team=S.winner>=0&&!sab?S.teams[S.winner].filter(id=>P(id).alive):[];
       const holder=team.length?pick(team):null;
@@ -214,7 +223,7 @@ const rules=`<details class="panel"><summary>Så går spelet till</summary><ol>
 <li>Alla får en hemlig roll. Förrädarna vet vilka de andra förrädarna är.</li>
 <li><b>Uppdrag:</b> två lag tävlar. Någon i vinnarlaget får en hemlig sköld som skyddar mot nattens mord. Alla har också en egen hemlig uppgift. Klarar en förrädare sin, delas ingen sköld ut.</li>
 <li><b>Ledtråden:</b> en av de levande som klarade sin uppgift lottas fram och får en hemlig ledtråd på morgonen. Ledtråden är alltid sann, men en förrädare kan också få den och ljuga om vad det stod.</li>
-<li><b>Natten:</b> alla väljer ett namn på mobilen samtidigt. Förrädarna bestämmer vem som dör. De andra väljer också ett namn, men bara för att ingen ska se vilka som är förrädare.</li>
+<li><b>Natten:</b> alla väljer ett namn på mobilen samtidigt. Förrädarna bestämmer vem som dör. De viskar i en hemlig chatt och måste välja samma person. De andra väljer också ett namn, och skriver något, men bara för att ingen ska se vilka som är förrädare.</li>
 <li><b>Rundabordet:</b> diskutera och rösta ut en person, som avslöjar sin roll.</li>
 <li>Den som åker ut blir ett spöke, som är med på uppdragen men inte får rösta vid rundabordet.</li>
 <li>Efter sista rundan väljer de överlevande om de vill sluta eller rösta igen. Alla måste vara överens om att sluta. Är en förrädare kvar då vinner förrädarna.</li></ol></details>`;
@@ -242,13 +251,16 @@ const V={
   },
   after:()=>`<h2>${S.winner<0?"Oavgjort":TEAMS[S.winner]+" vann"}</h2><p>${S.winner<0?"Ingen får någon sköld i natt.":"Någon i laget kan ha en sköld i natt. Vem det är får ni inte veta."}</p><p>Ät, prata och gör klart din hemliga uppgift. Snart är det natt.</p>${peopleList()}${isHost()?"":wait()}${hostBox(btn("host","Nu blir det natt","go",'data-v="night"')+'<p class="soft" style="margin:0">Se till att alla har mobilen i handen först.</p>')}`,
   night(p){
-    if(p.id in got())return waitRoom("Tack! Håll masken.");
-    const T=p.alive&&tr(p),mates=S.players.filter(x=>tr(x)&&x.alive&&x.id!==p.id&&T&&got()[x.id]?.who);
+    const T=p.alive&&tr(p),g=got(),mine=g[p.id],mates=killers().filter(x=>T&&x.id!==p.id&&g[x.id]);
+    if(mine&&!choice.who)choice={done:mine.done?"ja":"nej",who:mine.who};
+    const sent=mine&&choice.who===mine.who&&(choice.done==="ja")===mine.done;
+    const others=mates.map(x=>esc(x.name)+" valde "+nm(g[x.id].who)+".").join(" ");
+    const info=sent?(T&&mates.length?(split()?others+" Ni måste välja samma person.":others+" Ni är överens."):"Ditt svar är skickat.")+" Fortsätt hålla i mobilen tills natten är över.":others;
     return `<h2>Natten</h2><h3>Klarade du din hemliga uppgift?</h3><p class="soft">${esc(taskText(p))}</p>
     <div class="two">${[["ja","Ja"],["nej","Nej"]].map(([v,t])=>btn("ch",t,"",`data-k="done" data-v="${v}" aria-pressed="${choice.done===v}"`)).join("")}</div>
-    <h3 style="margin-top:26px">Välj ett namn</h3><p class="soft">${T?"Vem ska ni mörda i natt? Bara förrädarnas val räknas.":"Vem misstänker du mest? Det påverkar inte vem som dör."}${mates.map(x=>` ${esc(x.name)} valde ${nm(got()[x.id].who)}.`).join("")}</p>
+    <h3 style="margin-top:26px">Välj ett namn</h3><p class="soft">${T?"Vem ska ni mörda i natt? Alla förrädare måste välja samma.":"Vem misstänker du mest? Det påverkar inte vem som dör."}</p>
     <div class="picks">${alive().filter(x=>x.id!==p.id).map(x=>btn("ch",esc(x.name),"",`data-k="who" data-v="${esc(x.id)}" aria-pressed="${choice.who===x.id}"`)).join("")}</div>
-    ${btn("act","Skicka","go",choice.done&&choice.who?"":"disabled")}${skip()}`;
+    ${btn("act",sent?"Skickat":mine?"Ändra mitt svar":"Skicka","go",choice.done&&choice.who&&!sent?"":"disabled")}<p style="margin:14px 0 0">${info}</p>${nightSkip()}`;
   },
   morning(p){
     const v=S.victim;
@@ -282,6 +294,21 @@ const V={
 };
 const waitList=()=>{const w=waiting();return `<p class="soft">${w.length?"Väntar på "+list(w.map(p=>esc(p.name)))+".":"Alla är klara."}</p>`};
 const waitRoom=t=>`<h2>${t}</h2>${waitList()}${skip()}`;
+// Namnger bara dem som inte har svarat alls, aldrig att förrädarna är oense
+const nightSkip=()=>{if(!Object.keys(got()).length)return "";const w=waiting();return hostBox(`<p class="soft" style="margin:0">${w.length?"Har inte svarat: "+list(w.map(p=>esc(p.name))):"Alla har svarat. Natten tar slut av sig själv när allt är klart."}</p>`+btn("skip","Avsluta natten ändå","ghost"))};
+function chatView(){
+  const p=S&&me&&P(me.id),on=!!p&&S.phase==="night";$("#chat").hidden=!on;if(!on){if(S?.phase!=="night"){diary=[];$("#say").value=""}return}
+  const T=p.alive&&tr(p),solo=T&&alive().filter(tr).length<2;
+  $("#chatInfo").textContent=T&&!solo?"Bara förrädarna ser det här.":solo?"Du är ensam förrädare kvar. Skriv något ändå, så att du inte avslöjar dig.":"Bara du ser det här. Skriv något, så att ingen märker vilka som är förrädare.";
+  const rows=T&&!solo?chats.filter(c=>c.seq===S.seq).map(c=>[c.id===me.id?"Du":P(c.id)?.name||"?",c.t]):diary.map(t=>["Du",t]);
+  const box=$("#msgs");if(box.childElementCount!==rows.length){box.replaceChildren(...rows.map(([n,t])=>{const e=document.createElement("p"),b=document.createElement("b");b.textContent=n+": ";e.append(b,t);return e}));box.scrollTop=1e6}
+}
+async function say(){
+  const f=$("#say"),t=f.value.trim();if(!t||$("#sayBtn").disabled)return;const p=P(me.id);
+  if(p.alive&&tr(p)&&alive().filter(tr).length>1){$("#sayBtn").disabled=true;f.value="";if(!await send({k:"chat",seq:S.seq,id:me.id,t}))f.value=t;$("#sayBtn").disabled=false}
+  else{diary.push(t);f.value="";chatView()}
+}
+$("#sayBtn").addEventListener("click",say);$("#say").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();say()}});
 const skip=()=>{const w=waiting();return w.length&&Object.keys(got()).length?hostBox(btn("skip","Gå vidare utan "+list(w.map(p=>esc(p.name))),"ghost")):""};
 
 function home(){
@@ -292,25 +319,26 @@ function home(){
   <div class="stack"><button type="button" class="go" name="join">Gå med</button><button type="button" class="ghost" name="new">Skapa ett nytt spel</button></div></div>${rules}`;
 }
 function render(){
-  let h;
+  let h,ft="";
   if(!me)h=home();
   else if(!S)h=missing?`<h2>Hittar inget spel</h2><p>Det finns inget spel med koden ${esc(me.code)}. Kolla koden med den som skapade spelet.</p>${btn("leave","Tillbaka")}`:`<h2>Ansluter</h2><p class="soft">Letar efter spelet ${esc(me.code)}.</p>`;
   else if(S.phase==="lobby")h=kicked.has(me.id)?`<h2>Du är borttagen</h2>${btn("leave","Tillbaka")}`:V.lobby();
   else{
     const p=P(me.id);
     h=!p?`<h2>Spelet har börjat</h2><p>Är du redan med men har bytt mobil? Gå tillbaka och skriv exakt samma namn som förut.</p>${btn("leave","Tillbaka")}`
-     :V[S.phase](p)+(S.phase==="end"?"":`<button id="peek" class="ghost">Håll inne för att se din roll</button>`);
+     :V[S.phase](p);if(p&&S.phase!=="end")ft=`<button id="peek" class="ghost">Håll inne för att se din roll</button>`;
   }
-  if(me&&S&&!isHost()&&S.phase!=="end")h+=`<details style="margin-top:20px"><summary class="soft">Har spelledarens mobil dött?</summary>${btn("take","Ta över som spelledare","ghost")}</details>`;
-  if(me)h+=`<p style="margin-top:20px"><button class="ghost" data-a="leave">Lämna spelet på den här mobilen</button></p>`;
+  if(me&&S&&!isHost()&&S.phase!=="end")ft+=`<details style="margin-top:20px"><summary class="soft">Har spelledarens mobil dött?</summary>${btn("take","Ta över som spelledare","ghost")}</details>`;
+  if(me)ft+=`<p style="margin-top:20px"><button class="ghost" data-a="leave">Lämna spelet på den här mobilen</button></p>`;
   $("#scene").style.display=!me||S?.phase==="lobby"||S?.phase==="end"?"":"none";
   if(h!==lastHtml&&!(timer&&S.phase==="mission")){const open=[...app.querySelectorAll("details")].map(d=>d.open);app.innerHTML=lastHtml=h;[...app.querySelectorAll("details")].forEach((d,i)=>d.open=!!open[i])}
-  dramatic();auto();
+  if(ft!==lastFoot)$("#foot").innerHTML=lastFoot=ft;
+  chatView();dramatic();auto();
 }
 // Spelledarens mobil går vidare av sig själv när alla har svarat
 function auto(){
-  if(!isHost()||!voters().length||waiting().length||resolving===S.seq)return;
-  const q=resolving=S.seq;setTimeout(async()=>{if(S.seq===q&&!await host.resolve())resolving=0},1200);
+  if(!isHost()||!voters().length||waiting().length||split()||resolving===S.seq)return;
+  const q=resolving=S.seq;setTimeout(async()=>{if(S.seq!==q)return;if(split()||!await host.resolve())resolving=0},1200);
 }
 
 /* ----- Nedräkning och roller ----- */
@@ -342,7 +370,7 @@ document.addEventListener("click",async e=>{
   if(a==="set"){settings[k]=+v;return render()}
   if(a==="leave"){
     if(S&&!b.dataset.sure){b.dataset.sure=1;b.textContent="Säker? Tryck igen för att lämna";return}
-    es&&es.close();me=S=null;joins.clear();kicked.clear();acts={};seenIds.clear();missing=false;store.set("me",null);return render()}
+    es&&es.close();me=S=null;joins.clear();kicked.clear();acts={};chats=[];diary=[];seenIds.clear();missing=false;store.set("me",null);return render()}
   if(a==="copy"){const u=location.href.split("#")[0]+"#"+me.code;try{await navigator.clipboard.writeText(u);toast("Länken är kopierad.")}catch(_){toast(u)}return}
   if(a==="timer"){
     if(timer){stopTimer();$("#clock").textContent=v;b.textContent="Starta klockan";return}
