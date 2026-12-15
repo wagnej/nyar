@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2c0716">
+<meta name="robots" content="noindex">
+<title>Förrädaren</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#2c0716;--deep:#1c030d;--plum:#4d1028;--ink:#fde9dc;--soft:#dba9a3;--hot:#ff5a3c}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2{font-family:"Abril Fatface",Didot,Georgia,serif;font-weight:400;line-height:1.05;margin:0 0 14px;overflow-wrap:anywhere}
+h1{font-size:clamp(46px,15vw,76px)}h2{font-size:clamp(32px,10vw,46px)}h3{font-size:17px;margin:0 0 8px}
+p{margin:0 0 14px}.soft{color:var(--soft)}
+[hidden]{display:none!important}
+main{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 22px) 20px 40px}
+button{font:700 17px/1.2 Figtree,sans-serif;color:var(--ink);background:var(--plum);border:0;border-radius:14px;min-height:52px;padding:12px 18px;width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button.go{background:var(--hot);color:#250410}button.ghost{background:none;border:2px solid var(--plum)}
+button:disabled{opacity:.45}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+input{font:600 20px Figtree,sans-serif;width:100%;min-height:54px;padding:10px 14px;border-radius:14px;border:2px solid var(--plum);background:var(--deep);color:var(--ink)}
+label{display:block;font-weight:600;margin-bottom:12px}label input{margin-top:6px}
+.stack{display:grid;gap:10px;margin:18px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.panel{background:var(--plum);border-radius:18px;padding:18px;margin:18px 0}.panel p:last-child{margin:0}
+.panel button{background:var(--bg)}.panel button.go{background:var(--hot)}
+.names{list-style:none;margin:14px 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.names li{background:var(--plum);border-radius:99px;padding:7px 14px;font-weight:600}
+.names li.dead{background:none;box-shadow:inset 0 0 0 2px var(--plum);color:var(--soft);text-decoration:line-through}
+.names li button{display:inline;width:auto;min-height:0;padding:4px 2px 4px 10px;background:none;color:var(--soft)}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.picks button{min-height:60px;overflow-wrap:anywhere}
+[aria-pressed=true]{background:var(--ink)!important;color:var(--bg)}
+.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--plum)}
+.code{font:400 64px/1 "Abril Fatface",Georgia,serif;letter-spacing:.12em;margin:6px 0}
+.clock{font:400 60px/1 "Abril Fatface",Georgia,serif;text-align:center;font-variant-numeric:tabular-nums;margin:6px 0 12px}
+.host{border:2px solid var(--hot);border-radius:18px;padding:16px;margin-top:30px}.host h3{color:var(--hot)}
+summary{cursor:pointer;font-weight:700;min-height:44px;padding-top:10px}details ol{padding-left:22px;margin:6px 0}details li{margin-bottom:8px}
+#peek{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;margin-top:26px}
+.over{position:fixed;inset:0;z-index:5;background:var(--deep);display:grid;place-content:center;justify-items:center;text-align:center;padding:28px;overflow:auto}
+.over .n{font:400 46vw/1 "Abril Fatface",Georgia,serif;color:var(--hot)}@media(min-width:560px){.over .n{font-size:250px}}
+.over>*{max-width:460px}
+#toast{position:fixed;z-index:9;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);max-width:528px;margin:auto;background:var(--ink);color:var(--bg);font-weight:600;border-radius:14px;padding:14px 16px}
+#scene{display:block;width:100%;height:auto;max-height:46vh;background:var(--deep)}
+@media(prefers-reduced-motion:no-preference){.fl{animation:f 1.7s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}.fl:nth-of-type(2n){animation-delay:-.8s}@keyframes f{to{transform:scale(.86,1.12)}}}
+</style>
+</head>
+<body>
+<svg id="scene" viewBox="0 0 400 250" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Kåpklädda gäster runt ett middagsbord på nyårsnatten">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5a1440"/><stop offset="1" stop-color="#c23a3c"/></linearGradient>
+<symbol id="g" viewBox="0 0 80 130" overflow="visible"><path d="M40 0C20 4 15 25 17 44C4 54 0 84-2 130H82C80 84 76 54 63 44C65 25 60 4 40 0Z"/><path d="M40 13C28 17 26 32 29 44C33 53 47 53 51 44C54 32 52 17 40 13Z" fill="#12020a"/></symbol>
+<symbol id="c" viewBox="0 0 20 70" overflow="visible"><path d="M5 22h10v40H5z" fill="#fde9dc"/><path d="M11 22h4v40h-4z" fill="#dba9a3"/><path d="M1 62h18l-4 8H5z" fill="#ff5a3c"/></symbol></defs>
+<path d="M0 0h400v250H0z" fill="#1c030d"/>
+<path d="M110 250V95a90 90 0 0 1 180 0v155z" fill="url(#sky)"/>
+<g stroke="#fde9dc" stroke-width="2" stroke-linecap="round"><path d="M158 62v-13M158 78v13M150 70h-13M166 70h13M152 64l-9-9M164 64l9-9M152 76l-9 9M164 76l9 9"/><path stroke="#ffb38a" d="M244 44v-10M244 56v10M238 50h-10M250 50h10M240 46l-7-7M248 46l7-7M240 54l-7 7M248 54l7 7"/></g>
+<path d="M197 5h6v245h-6zM110 108h180v6H110z" fill="#1c030d"/>
+<g fill="#6b1733"><use href="#g" x="62" y="92" width="66" height="107"/><use href="#g" x="272" y="92" width="66" height="107"/><use href="#g" x="125" y="84" width="66" height="107"/><use href="#g" x="209" y="84" width="66" height="107"/></g>
+<g fill="#8f2038"><use href="#g" x="2" y="104" width="74" height="120"/><use href="#g" x="324" y="104" width="74" height="120"/></g>
+<use href="#g" x="158" y="78" width="84" height="136" fill="#b52a3a"/>
+<path d="M191 111l7 3-7 2zM209 111l-7 3 7 2z" fill="#ff5a3c"/>
+<path d="M0 206Q200 184 400 206V250H0z" fill="#fde9dc"/><path d="M0 222Q200 200 400 222V250H0z" fill="#e9bfb0"/>
+<use href="#c" x="96" y="150" width="17" height="60"/><use href="#c" x="142" y="144" width="17" height="60"/><use href="#c" x="243" y="144" width="17" height="60"/><use href="#c" x="288" y="150" width="17" height="60"/>
+<g fill="#ffb38a"><path class="fl" d="M104.500 148c-7 8-6 20 0 20s7-12 0-20z"/><path class="fl" d="M150.500 142c-7 8-6 20 0 20s7-12 0-20z"/><path class="fl" d="M251.500 142c-7 8-6 20 0 20s7-12 0-20z"/><path class="fl" d="M296.500 148c-7 8-6 20 0 20s7-12 0-20z"/></g>
+</svg>
+<main id="app"></main>
+<div id="over" class="over" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+/* ===== ÄNDRA GÄRNA HÄR: uppdrag och hemliga uppgifter ===== */
+const TEAMS=["Lag Bubbel","Lag Raket"];
+const MISSIONS=[
+ {t:"Tornet",s:120,d:"Bygg det högsta tornet ni kan av sådant som redan finns på bordet. Det ska stå själv i fem sekunder när tiden är ute. Högst torn vinner."},
+ {t:"Nynna",s:60,d:"En i laget nynnar låtar, resten gissar. Lagen kör en minut var. Flest rätt vinner."},
+ {t:"Servettkastet",s:0,d:"Ställ en tom skål två meter bort. Alla i laget kastar varsin hopknycklad servett, två varv. Flest träffar vinner. Är ni ojämnt antal får någon i det mindre laget kasta extra."},
+ {t:"Blindritaren",s:90,d:"En i laget ritar med slutna ögon, resten gissar. Motståndarlaget väljer vad som ska ritas. Lagen kör 90 sekunder var. Flest rätt vinner."},
+ {t:"20,26 sekunder",s:0,d:"Varje lag väljer en person som blundar och säger stopp efter exakt 20,26 sekunder. Motståndarna tar tid på en mobil. Närmast vinner."},
+ {t:"Nyårslöften",s:0,d:"Lagen turas om att säga nyårslöften som folk brukar bryta. Man får inte upprepa något och inte tveka i mer än fem sekunder. Det lag som fastnar först förlorar. Bäst av tre."},
+ {t:"Viskleken",s:0,d:"Motståndarna hittar på en mening med tio ord och viskar den till den första i laget. Skicka den vidare med viskningar. Flest rätta ord hos den sista vinner."},
+ {t:"Utan ord",s:60,d:"En i laget mimar saker som hänt i gänget under 2026, resten gissar. Lagen kör en minut var. Flest rätt vinner."}
+];
+const TASKS=["Få någon att säga ordet banan.","Skåla för något helt meningslöst och få minst tre med dig.","Få någon att berätta om sin sämsta nyårsafton.","Ge samma person tre komplimanger.","Nämn pingviner i två olika samtal.","Få någon att byta plats med dig.","Viska något i örat på någon så att en tredje person märker det.","Få någon att visa en bild i sin mobil.","Säg 'det där var misstänkt' om något helt normalt.","Få två personer att börja nynna på samma låt.","Försvara någon som ingen har anklagat.","Gå ifrån bordet och kom tillbaka utan att förklara varför.","Få någon att lova något inför 2027.","Använd ordet 'juridiskt' i en vanlig mening.","Få någon att hämta något åt dig.","Påstå något påhittat om maten och få någon att tro på det."];
+const SABOTAGE=["Få ditt lag att byta taktik mitt i uppdraget.","Ifrågasätt reglerna så att uppdraget stannar av en stund.","Var den som gör lagets sämsta insats, utan att det ser medvetet ut.","Distrahera motståndarna med en fråga mitt i deras försök.","Få någon annan att bli anklagad för att sabotera.","Säg något helt fel med full övertygelse och få laget att gå på det.","Få ditt lag att börja om från början en gång.","Prata i munnen på den som leder ditt lag, minst två gånger."];
+const GHOST=["Hemsök någon: härma den personens rörelser i en minut.","Stirra på en misstänkt tills den frågar vad du gör.","Låtsas att du vet något viktigt, men säg inte vad.","Få någon levande att tacka dig.","Flytta på någon annans saker utan att bli sedd.","Säg ett gåtfullt citat som du just har hittat på.","Få någon att rysa, rygga till eller skrika.","Håll ett kort minnestal över dig själv."];
+/* ========================================================== */
+
+const NTFY="https://ntfy.sh/", ROOM="forradaren-nyar26-k7q2vx-";
+const $=s=>document.querySelector(s), app=$("#app"), over=$("#over");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const rnd=n=>Math.floor(Math.random()*n), pick=a=>a[rnd(a.length)];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const store={get(k){try{return JSON.parse(localStorage.getItem("forradaren-"+k))}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem("forradaren-"+k):localStorage.setItem("forradaren-"+k,JSON.stringify(v))}catch(e){}}};
+
+/* Meddelandena görs oläsliga så att ingen råkar se roller. Det stoppar inte den som verkligen vill fuska. */
+const mix=(bytes,key)=>{let h=2166136261;for(const c of key)h=Math.imul(h^c.charCodeAt(0),16777619);return bytes.map(b=>{h^=h<<13;h^=h>>>17;h^=h<<5;return b^(h&255)})};
+const pack=o=>btoa(String.fromCharCode(...mix(new TextEncoder().encode(JSON.stringify(o)),me.code+"nyår")));
+const unpack=t=>JSON.parse(new TextDecoder().decode(mix(Uint8Array.from(atob(t),c=>c.charCodeAt(0)),me.code+"nyår")));
+
+let me=store.get("me"), S=null, joins=new Map(), kicked=new Set(), acts={}, seenIds=new Set();
+let es=null, lastConn=0, choice={}, busy=false, missing=false, settings={t:2,r:3}, timer=null, resolving=0, lastHtml="", counting=0;
+
+function toast(t){const b=$("#toast");b.textContent=t;b.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>b.hidden=true,4500)}
+
+/* ----- Nätet ----- */
+function ingest(m){
+  if(!me||m.event!=="message"||seenIds.has(m.id))return;
+  let o;try{o=unpack(m.message)}catch(e){return}
+  seenIds.add(m.id);
+  if(o.k==="join")joins.set(o.id,{id:o.id,name:o.name,bot:o.bot});
+  if(o.k==="kick")kicked.add(o.id);
+  if(o.k==="act")(acts[o.seq]??={})[o.id]=o.v;
+  if(o.k==="state"&&(!S||o.s.seq>S.seq)){S=o.s;choice={};busy=false;stopTimer();adopt();scrollTo(0,0)}
+  clearTimeout(ingest.t);ingest.t=setTimeout(render,50);
+}
+function connect(){
+  if(!me)return;
+  lastConn=Date.now();es&&es.close();
+  es=new EventSource(NTFY+ROOM+me.code.toLowerCase()+"/sse?since=all");
+  es.onmessage=e=>{try{ingest(JSON.parse(e.data))}catch(x){}};
+  const mine=es;
+  es.onerror=()=>{if(mine.readyState===2&&mine===es)setTimeout(()=>mine===es&&connect(),6000)};
+}
+async function send(o){
+  const body=pack(o),room=ROOM+me.code.toLowerCase();
+  for(let i=0;i<4;i++){
+    try{const r=await fetch(NTFY+room,{method:"POST",body});
+      if(r.ok){ingest(await r.json());return true}
+      if(r.status===429)toast("För många meddelanden från samma wifi. Byt till mobildata och försök igen.");
+    }catch(e){}
+    await new Promise(r=>setTimeout(r,900*(i+1)));
+  }
+  toast(/^https?:$/.test(location.protocol)&&window===top?"Det gick inte att skicka. Kolla nätet och tryck igen.":"Spelet fungerar inte i förhandsvisningen. Lägg upp filen på GitHub Pages och öppna länken.");return false;
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){wake();if(Date.now()-lastConn>4000)connect()}});
+let lock;async function wake(){try{if(me&&!document.hidden)lock=await navigator.wakeLock.request("screen")}catch(e){}}
+
+/* ----- Hjälp ----- */
+const P=id=>S.players?.find(p=>p.id===id), nm=id=>esc(P(id)?.name??"?");
+const alive=()=>S.players.filter(p=>p.alive), tr=p=>p.role==="T";
+const lobby=()=>[...joins.values()].filter(p=>!kicked.has(p.id));
+const isHost=()=>S&&S.host===me.id;
+const next=o=>send({k:"state",s:{...S,...o,seq:S.seq+1}});
+const list=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" och "+a.at(-1);
+// Om spelet redan har börjat och någon skriver samma namn från en ny mobil får den tillbaka sin plats
+function adopt(){if(!S||S.phase==="lobby"||P(me.id))return;const p=S.players.find(p=>!p.bot&&p.name.toLowerCase()===me.name.toLowerCase());if(p){me.id=p.id;store.set("me",me)}}
+const voters=()=>S.phase==="night"?S.players:S.phase==="vote"||S.phase==="fire"?alive():[];
+const got=()=>acts[S.seq]||{};
+const waiting=()=>voters().filter(p=>!p.bot&&!(p.id in got()));
+
+/* ----- Spelledarens regler ----- */
+const fresh=(n,used)=>{const left=[...Array(n).keys()].filter(i=>!used.includes(i));return left.length?pick(left):rnd(n)};
+const host={
+  start(){
+    const ps=lobby();if(ps.length<5)return toast("Ni behöver vara minst 5 spelare.");
+    const ids=shuffle(ps.map(p=>p.id)).slice(0,Math.min(settings.t,Math.floor((ps.length-1)/2)));
+    return next({phase:"reveal",round:1,rounds:settings.r,used:[],usedT:{T:[],I:[],G:[]},win:null,
+      players:ps.map(p=>({id:p.id,name:p.name,bot:p.bot,role:ids.includes(p.id)?"T":"I",alive:true,pts:0}))});
+  },
+  mission(){
+    const m=fresh(MISSIONS.length,S.used),mix=shuffle(S.players.map(p=>p.id)),h=Math.ceil(mix.length/2);
+    const u={T:[...S.usedT.T],I:[...S.usedT.I],G:[...S.usedT.G]},tasks={};
+    S.players.forEach(p=>{const k=!p.alive?"G":p.role,n={T:SABOTAGE,I:TASKS,G:GHOST}[k].length;if(u[k].length>=n)u[k]=[];const i=fresh(n,u[k]);u[k].push(i);tasks[p.id]=i});
+    return next({phase:"mission",round:S.phase==="out"?S.round+1:S.round,m,used:[...S.used,m],usedT:u,tasks,teams:[mix.slice(0,h),mix.slice(h)]});
+  },
+  swap(){const m=fresh(MISSIONS.length,S.used);return next({m,used:[...S.used,m]})},
+  won(t){return next({phase:"after",winner:t})},
+  night(){return next({phase:"night"})},
+  vote(){return next({phase:"vote",cands:null})},
+  fire(){return next({phase:"fire"})},
+  end(){return next({phase:"end",win:alive().some(tr)?"T":"I"})},
+  again(){return next({phase:"lobby"})},
+  afterOut(){const l=alive();if(!l.some(tr)||l.every(tr)||l.length<=2)return host.end();return S.round<S.rounds?host.mission():host.fire()},
+  resolve(){
+    const a={...got()},count=o=>{const c={};o.forEach(x=>c[x]=(c[x]||0)+1);const m=Math.max(0,...Object.values(c));return Object.keys(c).filter(k=>c[k]===m)};
+    if(S.phase==="night"){
+      S.players.filter(p=>p.bot).forEach(p=>{const o=alive().filter(x=>x.id!==p.id&&!(tr(p)&&tr(x)));a[p.id]={done:rnd(2)===1,who:(pick(o)||{}).id}});
+      const T=alive().filter(tr),inn=id=>{const p=P(id);return p&&p.alive&&!tr(p)};
+      const sab=T.some(p=>a[p.id]?.done),team=S.winner>=0&&!sab?S.teams[S.winner].filter(id=>P(id).alive):[];
+      const holder=team.length?pick(team):null;
+      const aim=count(T.map(p=>a[p.id]?.who).filter(inn)),target=aim.length?pick(aim):null;
+      const victim=target&&target!==holder?target:null;
+      const sus=count(S.players.filter(p=>!(p.alive&&tr(p))).map(p=>a[p.id]?.who).filter(Boolean));
+      // Ledtråd: en levande spelare som klarade sin uppgift lottas fram, oskyldig eller förrädare
+      const left=alive().filter(p=>p.id!==victim),lucky=pick(left.filter(p=>a[p.id]?.done));let clue=null;
+      // Ledtråden är alltid sann. En förrädare får samma sorts ledtråd och kan välja att ljuga om den
+      if(lucky){const inn=shuffle(left.filter(p=>!tr(p)&&p.id!==lucky.id)).slice(0,2),T2=left.filter(tr),bad=pick(T2.filter(p=>p.id!==lucky.id))||pick(T2);
+        if(inn.length&&bad)clue={id:lucky.id,who:shuffle([bad,...inn]).map(p=>p.id)}}
+      return next({phase:"morning",clue,holder,victim,saved:!!target&&!victim,sus,
+        players:S.players.map(p=>({...p,alive:p.alive&&p.id!==victim,pts:p.pts+(a[p.id]?.done?1:0)}))});
+    }
+    if(S.phase==="vote"){
+      alive().filter(p=>p.bot).forEach(p=>{a[p.id]=pick((S.cands||alive().map(x=>x.id)).filter(x=>x!==p.id))});
+      const votes=alive().filter(p=>a[p.id]).map(p=>[p.id,a[p.id]]),top=count(votes.map(v=>v[1]));
+      if(!top.length)return toast("Ingen har röstat än.");
+      if(top.length>1&&!S.cands&&top.length<alive().length)return next({cands:top});
+      const out=pick(top);
+      return next({phase:"out",out,votes,fate:top.length>1,cands:null,players:S.players.map(p=>p.id===out?{...p,alive:false}:p)});
+    }
+    if(S.phase==="fire"){
+      const again=alive().some(p=>!p.bot&&a[p.id]==="again");return again?host.vote():host.end();
+    }
+  }
+};
+
+/* ----- Skärmar ----- */
+const peopleList=()=>`<ul class="names">${S.players.map(p=>`<li class="${p.alive?"":"dead"}">${esc(p.name)}</li>`).join("")}</ul>`;
+const wait=t=>`<p class="soft">${t||`Väntar på ${esc(hostName())}, som är spelledare.`}</p>`;
+const hostName=()=>(S.players?.find(p=>p.id===S.host)||joins.get(S.host))?.name||"spelledaren";
+const btn=(a,t,c="go",x="")=>`<button class="${c}" data-a="${a}" ${x} ${busy?"disabled":""}>${t}</button>`;
+const hostBox=h=>isHost()?`<section class="host"><h3>Bara du ser det här, du är spelledare</h3><div class="stack" style="margin-bottom:0">${h}</div></section>`:"";
+const taskText=p=>{const i=S.tasks[p.id];return !p.alive?GHOST[i]:tr(p)?SABOTAGE[i]:TASKS[i]};
+
+const rules=`<details class="panel"><summary>Så går spelet till</summary><ol>
+<li>Alla får en hemlig roll. Förrädarna vet vilka de andra förrädarna är.</li>
+<li><b>Uppdrag:</b> två lag tävlar. Någon i vinnarlaget får en hemlig sköld som skyddar mot nattens mord. Alla har också en egen hemlig uppgift. Klarar en förrädare sin, delas ingen sköld ut.</li>
+<li><b>Ledtråden:</b> en av de levande som klarade sin uppgift lottas fram och får en hemlig ledtråd på morgonen. Ledtråden är alltid sann, men en förrädare kan också få den och ljuga om vad det stod.</li>
+<li><b>Natten:</b> alla väljer ett namn på mobilen samtidigt. Förrädarna väljer sitt offer, de andra den de misstänker mest.</li>
+<li><b>Rundabordet:</b> diskutera och rösta ut en person, som avslöjar sin roll.</li>
+<li>Den som åker ut blir ett spöke, som är med på uppdragen men inte får rösta vid rundabordet.</li>
+<li>Efter sista rundan väljer de överlevande om de vill sluta eller rösta igen. Alla måste vara överens om att sluta. Är en förrädare kvar då vinner förrädarna.</li></ol></details>`;
+
+const V={
+  lobby(){
+    const ps=lobby(),h=isHost();
+    return `<p class="soft">Spelkod</p><p class="code">${esc(me.code)}</p>
+    ${btn("copy","Kopiera länken till gruppchatten","ghost")}
+    <h3 style="margin-top:26px">${ps.length} ${ps.length===1?"spelare är":"spelare är"} med</h3>
+    <ul class="names">${ps.map(p=>`<li>${esc(p.name)}${h&&p.id!==me.id?`<button data-a="kick" data-v="${esc(p.id)}" aria-label="Ta bort ${esc(p.name)}">Ta bort</button>`:""}</li>`).join("")}</ul>
+    ${h?"":wait("Du är med! Spelet börjar när "+esc(hostName())+" startar.")}${rules}
+    ${hostBox(`<h3>Antal förrädare</h3><div class="two">${[2,3].map(n=>btn("set",n,"",`data-k="t" data-v="${n}" aria-pressed="${settings.t===n}"`)).join("")}</div>
+    <h3>Antal rundor</h3><div class="two">${[2,3].map(n=>btn("set",n,"",`data-k="r" data-v="${n}" aria-pressed="${settings.r===n}"`)).join("")}</div>
+    ${btn("host","Alla är här, dela ut rollerna","go",'data-v="start"')}${btn("bots","Lägg till 4 låtsasspelare för att testa","ghost")}`)}`;
+  },
+  reveal:()=>`<h2>Rollerna är utdelade</h2><p>Det finns ${S.players.filter(tr).length} förrädare vid bordet. Säg inget om din roll, och ljug gärna.</p>${peopleList()}${isHost()?"":wait()}${hostBox(btn("host","Starta första uppdraget","go",'data-v="mission"'))}`,
+  mission(p){
+    const m=MISSIONS[S.m],t=S.teams.findIndex(x=>x.includes(p.id));
+    return `<p class="soft">Runda ${S.round} av ${S.rounds}, uppdrag</p><h2>${m.t}</h2><p>${m.d}</p>
+    ${m.s?`<div class="panel"><p class="clock" id="clock">${m.s}</p>${btn("timer","Starta klockan","",`data-v="${m.s}"`)}</div>`:""}
+    ${S.teams.map((x,i)=>`<h3>${TEAMS[i]}${i===t?" (ditt lag)":""}</h3><ul class="names">${x.map(id=>`<li>${nm(id)}${P(id).alive?"":" (spöke)"}</li>`).join("")}</ul>`).join("")}
+    <p class="soft">Din hemliga uppgift finns längst ner. Du har på dig tills natten kommer.</p>
+    ${hostBox(TEAMS.map((n,i)=>btn("host",n+" vann","go",`data-v="won" data-x="${i}"`)).join("")+btn("host","Oavgjort, ingen sköld","",'data-v="won" data-x="-1"')+btn("host","Byt till ett annat uppdrag","ghost",'data-v="swap"'))}`;
+  },
+  after:()=>`<h2>${S.winner<0?"Oavgjort":TEAMS[S.winner]+" vann"}</h2><p>${S.winner<0?"Ingen får någon sköld i natt.":"Någon i laget kan ha en sköld i natt. Vem det är får ni inte veta."}</p><p>Ät, prata och gör klart din hemliga uppgift. Snart är det natt.</p>${peopleList()}${isHost()?"":wait()}${hostBox(btn("host","Nu blir det natt","go",'data-v="night"')+'<p class="soft" style="margin:0">Se till att alla har mobilen i handen först.</p>')}`,
+  night(p){
+    if(p.id in got())return waitRoom("Tack! Håll masken.");
+    const T=p.alive&&tr(p),mates=S.players.filter(x=>tr(x)&&x.alive&&x.id!==p.id&&T&&got()[x.id]?.who);
+    return `<h2>Natten</h2><h3>Klarade du din hemliga uppgift?</h3><p class="soft">${esc(taskText(p))}</p>
+    <div class="two">${[["ja","Ja"],["nej","Nej"]].map(([v,t])=>btn("ch",t,"",`data-k="done" data-v="${v}" aria-pressed="${choice.done===v}"`)).join("")}</div>
+    <h3 style="margin-top:26px">Välj ett namn</h3><p class="soft">${T?"Vem ska bort i natt?":"Vem misstänker du mest?"}${mates.map(x=>` ${esc(x.name)} valde ${nm(got()[x.id].who)}.`).join("")}</p>
+    <div class="picks">${alive().filter(x=>x.id!==p.id).map(x=>btn("ch",esc(x.name),"",`data-k="who" data-v="${esc(x.id)}" aria-pressed="${choice.who===x.id}"`)).join("")}</div>
+    ${btn("act","Skicka","go",choice.done&&choice.who?"":"disabled")}${skip()}`;
+  },
+  morning(p){
+    const v=S.victim;
+    return `<h2>${v?nm(v)+" blev mördad":"Alla överlevde"}</h2><p>${v?(v===p.id?"Du är nu ett spöke. Du är med på uppdragen, men du får inte rösta vid rundabordet.":nm(v)+" var oskyldig och spökar vidare."):S.saved?"Förrädarna slog till, men offret hade en sköld.":"Förrädarna valde inget offer."}</p>
+    ${S.clue?`<div class="panel"><p>En av er har fått en hemlig ledtråd. Håll inne knappen längst ner för att se om det är du.</p></div>`:""}
+    ${S.sus.length&&S.sus.length<4?`<div class="panel"><p>Mest misstänkt i natt: <b>${list(S.sus.map(nm))}</b></p></div>`:""}${peopleList()}${isHost()?"":wait()}${hostBox(btn("host","Till rundabordet","go",'data-v="vote"'))}`;
+  },
+  vote(p){
+    const c=S.cands||alive().map(x=>x.id);
+    const head=S.cands?`<h2>Det blev lika</h2><p>Rösta igen mellan ${list(c.map(nm))}.</p>`:`<h2>Rundabordet</h2><p>Diskutera först och rösta sedan. Alla ser vem du röstade på.</p>`;
+    if(!p.alive)return head+`<p class="soft">Spöken får prata, men inte rösta.</p>`+waitList()+skip();
+    if(p.id in got())return waitRoom("Din röst är lagd.");
+    return head+`<div class="picks">${c.filter(x=>x!==p.id).map(x=>btn("ch",nm(x),"",`data-k="who" data-v="${esc(x)}" aria-pressed="${choice.who===x}"`)).join("")}</div>${btn("act","Lägg min röst","go",choice.who?"":"disabled")}${skip()}`;
+  },
+  out(){
+    const o=P(S.out);
+    return `<h2>${esc(o.name)} var ${tr(o)?"förrädare":"oskyldig"}</h2><p>${S.fate?"Rösterna blev lika, så slumpen avgjorde.":tr(o)?"Bra jobbat!":"Det där blev fel. Förrädarna skrattar."}</p>
+    <div>${S.votes.map(([a,b])=>`<div class="row"><span>${nm(a)}</span><b>${nm(b)}</b></div>`).join("")}</div>${peopleList()}${isHost()?"":wait()}
+    ${hostBox(btn("host","Fortsätt","go",'data-v="afterOut"'))}`;
+  },
+  fire(p){
+    const head=`<h2>Sluta eller fortsätta?</h2><p>Tror ni att alla förrädare är borta? Alla överlevande måste vilja sluta, annars röstar ni ut en till. Finns en förrädare kvar när ni slutar vinner förrädarna.</p>`;
+    if(!p.alive)return head+waitList()+skip();if(p.id in got())return waitRoom("Ditt val är gjort.");
+    return head+`<div class="stack">${btn("fire","Sluta, alla förrädare är borta","go",'data-v="stop"')}${btn("fire","Rösta ut en till","",'data-v="again"')}</div>${skip()}`;
+  },
+  end(){
+    const T=S.players.filter(tr),m=Math.max(...S.players.map(p=>p.pts)),b=S.players.filter(p=>p.pts===m);
+    return `<h2>${S.win==="T"?"Förrädarna vann":"De oskyldiga vann"}</h2><p>Förrädarna var <b>${list(T.map(p=>esc(p.name)))}</b>.</p>
+    ${m?`<div class="panel"><h3>Kvällens smygare</h3><p>${list(b.map(p=>esc(p.name)))} klarade ${m} ${m===1?"hemlig uppgift":"hemliga uppgifter"}.</p></div>`:""}${peopleList()}<p>Gott nytt 2027!</p>${hostBox(btn("host","Spela igen med samma gäng","go",'data-v="again"'))}`;
+  }
+};
+const waitList=()=>{const w=waiting();return `<p class="soft">${w.length?"Väntar på "+list(w.map(p=>esc(p.name)))+".":"Alla är klara."}</p>`};
+const waitRoom=t=>`<h2>${t}</h2>${waitList()}${skip()}`;
+const skip=()=>{const w=waiting();return w.length&&Object.keys(got()).length?hostBox(btn("skip","Gå vidare utan "+list(w.map(p=>esc(p.name))),"ghost")):""};
+
+function home(){
+  const c=location.hash.slice(1).toUpperCase().replace(/[^A-Z]/g,"").slice(0,4);
+  return `<h1>Förrädaren</h1><p>Några vid bordet ljuger för er. Hitta dem före tolvslaget.</p>
+  <div id="f"><label>Ditt namn<input id="name" maxlength="14" autocomplete="given-name" required></label>
+  <label>Spelkod<input id="code" maxlength="4" value="${esc(c)}" autocapitalize="characters" autocomplete="off" placeholder="Fyra bokstäver"></label>
+  <div class="stack"><button type="button" class="go" name="join">Gå med</button><button type="button" class="ghost" name="new">Skapa ett nytt spel</button></div></div>${rules}`;
+}
+function render(){
+  let h;
+  if(!me)h=home();
+  else if(!S)h=missing?`<h2>Hittar inget spel</h2><p>Det finns inget spel med koden ${esc(me.code)}. Kolla koden med den som skapade spelet.</p>${btn("leave","Tillbaka")}`:`<h2>Ansluter</h2><p class="soft">Letar efter spelet ${esc(me.code)}.</p>`;
+  else if(S.phase==="lobby")h=kicked.has(me.id)?`<h2>Du är borttagen</h2>${btn("leave","Tillbaka")}`:V.lobby();
+  else{
+    const p=P(me.id);
+    h=!p?`<h2>Spelet har börjat</h2><p>Är du redan med men har bytt mobil? Gå tillbaka och skriv exakt samma namn som förut.</p>${btn("leave","Tillbaka")}`
+     :V[S.phase](p)+(S.phase==="end"?"":`<button id="peek" class="ghost">Håll inne för att se din roll</button>`);
+  }
+  if(me&&S&&!isHost()&&S.phase!=="end")h+=`<details style="margin-top:20px"><summary class="soft">Har spelledarens mobil dött?</summary>${btn("take","Ta över som spelledare","ghost")}</details>`;
+  if(me)h+=`<p style="margin-top:20px"><button class="ghost" data-a="leave">Lämna spelet på den här mobilen</button></p>`;
+  $("#scene").style.display=!me||S?.phase==="lobby"||S?.phase==="end"?"":"none";
+  if(h!==lastHtml&&!(timer&&S.phase==="mission")){const open=[...app.querySelectorAll("details")].map(d=>d.open);app.innerHTML=lastHtml=h;[...app.querySelectorAll("details")].forEach((d,i)=>d.open=!!open[i])}
+  dramatic();auto();
+}
+// Spelledarens mobil går vidare av sig själv när alla har svarat
+function auto(){
+  if(!isHost()||!voters().length||waiting().length||resolving===S.seq)return;
+  const q=resolving=S.seq;setTimeout(async()=>{if(S.seq===q&&!await host.resolve())resolving=0},1200);
+}
+
+/* ----- Nedräkning och roller ----- */
+const clueText=c=>"Exakt en av "+list(c.who.map(nm))+" är förrädare."+(tr(P(c.id))?" Säg som det är, eller ljug.":"");
+function roleCard(){
+  const p=P(me.id),mates=S.players.filter(x=>tr(x)&&x.id!==p.id);
+  return `<p class="soft">${esc(p.name)}, du är</p><h2>${tr(p)?"Förrädare":"Oskyldig"}</h2><p>${tr(p)?(mates.length?"Tillsammans med "+list(mates.map(x=>esc(x.name)))+". ":"")+"Mörda de andra och bli inte avslöjad.":"Hitta förrädarna och rösta ut dem. Lita inte på någon."}</p>
+  ${p.alive?"":"<p>Du är ett spöke.</p>"}${S.tasks&&["mission","after","night"].includes(S.phase)?`<p><b>Din hemliga uppgift:</b> ${esc(taskText(p))}</p>`:""}${S.phase==="morning"&&S.holder===p.id?"<p>Du hade skölden i natt.</p>":""}${["morning","vote","out"].includes(S.phase)&&S.clue?`<p><b>${S.clue.id===p.id?"Din hemliga ledtråd:</b> "+clueText(S.clue):"Du fick ingen ledtråd i natt.</b>"}</p>`:""}`;
+}
+function dramatic(){
+  if(!S||!P(me.id)||!["reveal","morning","out"].includes(S.phase)){if(!counting)over.hidden=true;return}
+  const tag=me.code+S.seq;if(store.get("seen")===tag||counting===S.seq)return;
+  const q=counting=S.seq;let n=S.phase==="reveal"?5:3;
+  const text={reveal:"Vänd mobilen mot dig. Din roll kommer om",morning:"Natten är över",out:S.phase==="out"?nm(S.out)+" är utröstad och var":""}[S.phase];
+  over.hidden=false;
+  const tick=()=>{
+    if(S.seq!==q){counting=0;over.hidden=true;render();return}
+    if(n>0){over.innerHTML=`<h2>${text}</h2><div class="n">${n--}</div>`;return setTimeout(tick,1000)}
+    store.set("seen",tag);counting=0;try{navigator.vibrate?.(200)}catch(e){}
+    if(S.phase==="reveal")over.innerHTML=roleCard()+`<button class="go" data-a="hide">Jag har sett min roll</button>`;else over.hidden=true;
+  };tick();
+}
+function stopTimer(){clearInterval(timer);timer=null}
+
+/* ----- Tryck ----- */
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const {a,v,k,x}=b.dataset;
+  if(a==="hide"){over.hidden=true;return}
+  if(a==="set"){settings[k]=+v;return render()}
+  if(a==="leave"){
+    if(S&&!b.dataset.sure){b.dataset.sure=1;b.textContent="Säker? Tryck igen för att lämna";return}
+    es&&es.close();me=S=null;joins.clear();kicked.clear();acts={};seenIds.clear();missing=false;store.set("me",null);return render()}
+  if(a==="copy"){const u=location.href.split("#")[0]+"#"+me.code;try{await navigator.clipboard.writeText(u);toast("Länken är kopierad.")}catch(_){toast(u)}return}
+  if(a==="timer"){
+    if(timer){stopTimer();$("#clock").textContent=v;b.textContent="Starta klockan";return}
+    const end=Date.now()+v*1000;b.textContent="Nollställ";
+    timer=setInterval(()=>{const l=Math.max(0,Math.ceil((end-Date.now())/1000)),c=$("#clock");if(!c)return stopTimer();c.textContent=l||"Stopp!";if(!l){stopTimer();try{navigator.vibrate?.([200,100,400])}catch(_){}}},200);return}
+  if(a==="ch"){
+    const p=P(me.id);if(S.phase==="night"&&k==="who"&&p.alive&&tr(p)&&tr(P(v)))return toast("Det namnet går inte att välja.");
+    choice[k]=v;return render()}
+  if(busy)return;busy=true;render();
+  try{
+    if(a==="host")await host[v](x==null?undefined:+x);
+    if(a==="act")await send({k:"act",seq:S.seq,id:me.id,v:S.phase==="night"?{done:choice.done==="ja",who:choice.who}:choice.who});
+    if(a==="fire")await send({k:"act",seq:S.seq,id:me.id,v});
+    if(a==="skip")await host.resolve();
+    if(a==="kick")await send({k:"kick",id:v});
+    if(a==="take")await next({host:me.id});
+    if(a==="bots"){const names=["Bosse","Gunilla","Sixten","Maj-Britt","Rune","Ulla","Torsten","Berit"].filter(n=>!lobby().some(p=>p.name===n));for(const n of names.slice(0,4))await send({k:"join",id:"b"+n.slice(0,3)+Date.now().toString(36),name:n,bot:1})}
+  }finally{busy=false;render()}
+});
+const showPeek=e=>{if(e.target.id==="peek"){e.preventDefault();over.innerHTML=roleCard();over.hidden=false}};
+const hidePeek=()=>{if(!counting&&!over.querySelector("button"))over.hidden=true};
+document.addEventListener("pointerdown",showPeek);["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,hidePeek));
+document.addEventListener("contextmenu",e=>{if(e.target.id==="peek"||!over.hidden)e.preventDefault()});
+
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("#f input"))e.target.blur()});
+document.addEventListener("click",async e=>{
+  const sb=e.target.closest("#f button");if(!sb)return;const name=$("#name").value.trim().replace(/\s+/g," "),neu=sb.name==="new";
+  let code=$("#code").value.toUpperCase().replace(/[^A-Z]/g,"");
+  if(!name){$("#name").focus();return toast("Skriv ditt namn först.")}
+  if(neu)code=Array.from({length:4},()=>pick([..."ABDEFGHKLMNPRSTVX"])).join("");
+  if(code.length!==4)return toast("Skriv spelkoden, fyra bokstäver.");
+  me={id:Math.random().toString(36).slice(2,9),name,code};S=null;missing=false;render();connect();wake();
+  if(neu){if(!await send({k:"join",id:me.id,name})||!await send({k:"state",s:{seq:1,phase:"lobby",host:me.id}})){es.close();me=null;return render()}store.set("me",me);return}
+  for(let i=0;i<40&&!S;i++)await new Promise(r=>setTimeout(r,200));
+  if(!me)return;if(!S){missing=true;return render()}
+  await new Promise(r=>setTimeout(r,400));
+  if(S.phase==="lobby"){
+    if(lobby().some(p=>p.name.toLowerCase()===name.toLowerCase())){es.close();me=S=null;joins.clear();seenIds.clear();render();return toast("Någon heter redan så. Lägg till en bokstav.")}
+    if(!await send({k:"join",id:me.id,name}))return;
+  }
+  store.set("me",me);render();
+});
+render();if(me){connect();wake();setTimeout(()=>{if(!S){missing=true;render()}},10000)}
+}
+</script>
+</body>
+</html>
