@@ -180,13 +180,12 @@ const host={
       const holder=team.length?pick(team):null;
       const aim=count(T.map(p=>a[p.id]?.who).filter(inn)),target=aim.length?pick(aim):null;
       const victim=target&&target!==holder?target:null;
-      const sus=count(S.players.filter(p=>!(p.alive&&tr(p))).map(p=>a[p.id]?.who).filter(Boolean));
       // Ledtråd: en levande spelare som klarade sin uppgift lottas fram, oskyldig eller förrädare
       const left=alive().filter(p=>p.id!==victim),lucky=pick(left.filter(p=>a[p.id]?.done));let clue=null;
       // Ledtråden är alltid sann. En förrädare får samma sorts ledtråd och kan välja att ljuga om den
       if(lucky){const inn=shuffle(left.filter(p=>!tr(p)&&p.id!==lucky.id)).slice(0,2),T2=left.filter(tr),bad=pick(T2.filter(p=>p.id!==lucky.id))||pick(T2);
         if(inn.length&&bad)clue={id:lucky.id,who:shuffle([bad,...inn]).map(p=>p.id)}}
-      return next({phase:"morning",clue,holder,victim,saved:!!target&&!victim,sus,
+      return next({phase:"morning",clue,holder,victim,saved:!!target&&!victim,
         players:S.players.map(p=>({...p,alive:p.alive&&p.id!==victim,pts:p.pts+(a[p.id]?.done?1:0)}))});
     }
     if(S.phase==="vote"){
@@ -215,7 +214,7 @@ const rules=`<details class="panel"><summary>Så går spelet till</summary><ol>
 <li>Alla får en hemlig roll. Förrädarna vet vilka de andra förrädarna är.</li>
 <li><b>Uppdrag:</b> två lag tävlar. Någon i vinnarlaget får en hemlig sköld som skyddar mot nattens mord. Alla har också en egen hemlig uppgift. Klarar en förrädare sin, delas ingen sköld ut.</li>
 <li><b>Ledtråden:</b> en av de levande som klarade sin uppgift lottas fram och får en hemlig ledtråd på morgonen. Ledtråden är alltid sann, men en förrädare kan också få den och ljuga om vad det stod.</li>
-<li><b>Natten:</b> alla väljer ett namn på mobilen samtidigt. Förrädarna väljer sitt offer, de andra den de misstänker mest.</li>
+<li><b>Natten:</b> alla väljer ett namn på mobilen samtidigt. Förrädarna bestämmer vem som dör. De andra väljer också ett namn, men bara för att ingen ska se vilka som är förrädare.</li>
 <li><b>Rundabordet:</b> diskutera och rösta ut en person, som avslöjar sin roll.</li>
 <li>Den som åker ut blir ett spöke, som är med på uppdragen men inte får rösta vid rundabordet.</li>
 <li>Efter sista rundan väljer de överlevande om de vill sluta eller rösta igen. Alla måste vara överens om att sluta. Är en förrädare kvar då vinner förrädarna.</li></ol></details>`;
@@ -247,15 +246,15 @@ const V={
     const T=p.alive&&tr(p),mates=S.players.filter(x=>tr(x)&&x.alive&&x.id!==p.id&&T&&got()[x.id]?.who);
     return `<h2>Natten</h2><h3>Klarade du din hemliga uppgift?</h3><p class="soft">${esc(taskText(p))}</p>
     <div class="two">${[["ja","Ja"],["nej","Nej"]].map(([v,t])=>btn("ch",t,"",`data-k="done" data-v="${v}" aria-pressed="${choice.done===v}"`)).join("")}</div>
-    <h3 style="margin-top:26px">Välj ett namn</h3><p class="soft">${T?"Vem ska bort i natt?":"Vem misstänker du mest?"}${mates.map(x=>` ${esc(x.name)} valde ${nm(got()[x.id].who)}.`).join("")}</p>
+    <h3 style="margin-top:26px">Välj ett namn</h3><p class="soft">${T?"Vem ska ni mörda i natt? Bara förrädarnas val räknas.":"Vem misstänker du mest? Det påverkar inte vem som dör."}${mates.map(x=>` ${esc(x.name)} valde ${nm(got()[x.id].who)}.`).join("")}</p>
     <div class="picks">${alive().filter(x=>x.id!==p.id).map(x=>btn("ch",esc(x.name),"",`data-k="who" data-v="${esc(x.id)}" aria-pressed="${choice.who===x.id}"`)).join("")}</div>
     ${btn("act","Skicka","go",choice.done&&choice.who?"":"disabled")}${skip()}`;
   },
   morning(p){
     const v=S.victim;
-    return `<h2>${v?nm(v)+" blev mördad":"Alla överlevde"}</h2><p>${v?(v===p.id?"Du är nu ett spöke. Du är med på uppdragen, men du får inte rösta vid rundabordet.":nm(v)+" var oskyldig och spökar vidare."):S.saved?"Förrädarna slog till, men offret hade en sköld.":"Förrädarna valde inget offer."}</p>
+    return `<h2>${v?"Förrädarna mördade "+nm(v):"Alla överlevde"}</h2><p>${v?(v===p.id?"Du är nu ett spöke. Du är med på uppdragen, men du får inte rösta vid rundabordet.":nm(v)+" var oskyldig och spökar vidare."):S.saved?"Förrädarna slog till, men offret hade en sköld.":"Förrädarna valde inget offer."}</p>
     ${S.clue?`<div class="panel"><p>En av er har fått en hemlig ledtråd. Håll inne knappen längst ner för att se om det är du.</p></div>`:""}
-    ${S.sus.length&&S.sus.length<4?`<div class="panel"><p>Mest misstänkt i natt: <b>${list(S.sus.map(nm))}</b></p></div>`:""}${peopleList()}${isHost()?"":wait()}${hostBox(btn("host","Till rundabordet","go",'data-v="vote"'))}`;
+    ${peopleList()}${isHost()?"":wait()}${hostBox(btn("host","Till rundabordet","go",'data-v="vote"'))}`;
   },
   vote(p){
     const c=S.cands||alive().map(x=>x.id);
